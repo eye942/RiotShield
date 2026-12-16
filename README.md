@@ -1,4 +1,4 @@
-# Intentional Launcher 0.1
+# Intentional Launcher 0.2
 
 A local, cooperative Windows shortcut guard to reduce impulsive app launches. No account, network, administrator access, background service, or extra runtime installation is required on a normal Windows 10/11 desktop with Windows PowerShell 5.1. This is a source-based MVP, not a compiled or signed executable.
 
@@ -10,10 +10,14 @@ A local, cooperative Windows shortcut guard to reduce impulsive app launches. No
 4. Open the replacement shortcut normally. The three stages are sequential:
    - Wait 20 seconds. The timer continues in the background. It does not start the target automatically.
    - Type a fresh 16-character random code. Spaces and case are ignored. Ordinary paste is disabled, typos can be corrected, and a separate Continue action is required.
-   - Press and hold the confirmation button for 3 seconds, then release. Alternatively Tab to the hold button and hold Space, then release. Early release, pointer movement outside the button, or loss of window focus resets the hold. Enter cannot launch the target.
+   - Press and hold the confirmation button for 3 seconds, then release. Alternatively Tab to the hold button and hold Space, then release. Early release, loss of mouse capture, or loss of window focus resets the hold. Pointer drift does not reset it; release anywhere after the threshold. Enter cannot launch the target.
 5. Escape, Return to desktop, or closing the window cancels at any stage. On successful authorization, the original shortcut is opened through Windows shell handling, rather than modifying the target executable.
 
 Repeat the installation for additional shortcuts. Each has its own record; duplicate pending launch windows for a record are suppressed.
+
+## Updating an existing installation
+
+Close all open launcher windows. Run `Update.cmd` from this extracted package to replace only the installed launcher script. It keeps settings, shortcut records and backups intact and saves the previous launcher as `Launch.ps1.previous`. No shortcut reinstallation is needed.
 
 ## Configuration
 
@@ -48,7 +52,7 @@ If installation/restoration fails, the error dialog may show the original backup
 
 ## Files
 
-- `Install.cmd` / `Restore.cmd`: setup entry points
+- `Install.cmd` / `Restore.cmd` / `Update.cmd`: setup and update entry points
 - `Manage.ps1`: shortcut installation and restoration
 - `Launch.ps1`: sequential WPF friction UI and launch handling
 - `settings.json`: initial settings

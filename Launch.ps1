@@ -51,9 +51,9 @@ try {
           <Button x:Name="NextButton" Content="Continue to final step" IsEnabled="False" Margin="0,12,0,0"/>
         </StackPanel>
         <StackPanel x:Name="HoldPanel" Visibility="Collapsed">
-          <Button x:Name="HoldButton" Content="Hold to authorize" AutomationProperties.Name="Hold to authorize launch" Margin="0,4,0,10"/>
+          <Button x:Name="HoldButton" Content="Hold to authorize" AutomationProperties.Name="Hold to authorize launch" Margin="0,4,0,10" MinHeight="76"/>
           <ProgressBar x:Name="HoldProgress" Height="8" Minimum="0" Maximum="100" Foreground="#475569"/>
-          <TextBlock x:Name="HoldStatus" Foreground="#525D6B" Margin="0,8,0,0" TextAlignment="Center"/>
+          <TextBlock x:Name="HoldStatus" MinHeight="42" Foreground="#525D6B" Margin="0,8,0,0" TextAlignment="Center"/>
         </StackPanel>
       </StackPanel>
     </Border>
@@ -88,7 +88,7 @@ try {
         $holdWatch.Reset()
         $HoldProgress.Value = 0
         $HoldButton.Content = 'Hold to authorize'
-        $HoldStatus.Text = ('Hold for {0:g} seconds, then release.' -f $holdSeconds)
+        $HoldStatus.Text = ('Hold for {0:g} seconds, then release. Pointer movement is OK.' -f $holdSeconds)
         if ($HoldButton.IsMouseCaptured) { $HoldButton.ReleaseMouseCapture() }
     }
     function Start-Hold([string]$mode) {
@@ -103,6 +103,7 @@ try {
         $completed = $holdWatch.Elapsed.TotalSeconds -ge $holdSeconds -and $window.IsActive
         Reset-Hold
         if ($completed) { $state.Authorized = $true; $window.Close() }
+        else { $HoldStatus.Text = ('Released early. Hold for {0:g} seconds and try again.' -f $holdSeconds) }
     }
     $timer.Add_Tick({
         if ($state.Stage -eq 'Wait') {
@@ -118,11 +119,13 @@ try {
                 if ($window.IsActive) { [void]$CodeInput.Focus() }
             }
         } elseif ($state.Stage -eq 'Hold' -and $state.HoldMode -ne '') {
-            if (-not $window.IsActive -or ($state.HoldMode -eq 'Mouse' -and (-not $HoldButton.IsMouseCaptured -or [System.Windows.Input.Mouse]::LeftButton -ne 'Pressed')) -or ($state.HoldMode -eq 'Keyboard' -and (-not $HoldButton.IsKeyboardFocused -or -not [System.Windows.Input.Keyboard]::IsKeyDown([System.Windows.Input.Key]::Space)))) { Reset-Hold; return }
+            # Release is handled by input events, not polled by the timer.
+            # Polling can observe a release before the routed release event arrives.
+            if (-not $window.IsActive -or ($state.HoldMode -eq 'Mouse' -and -not $HoldButton.IsMouseCaptured) -or ($state.HoldMode -eq 'Keyboard' -and -not $HoldButton.IsKeyboardFocused)) { Reset-Hold; return }
             $fraction = [math]::Min(1,$holdWatch.Elapsed.TotalSeconds / $holdSeconds)
             $HoldProgress.Value = 100 * $fraction
             if ($fraction -ge 1 -and -not $state.HoldReady) {
-                $state.HoldReady = $true; $HoldButton.Content = 'Release to launch'; $HoldStatus.Text = 'Release now to confirm.'
+                $state.HoldReady = $true; $HoldStatus.Text = 'Ready. Release whenever you like to launch.'
             }
         }
     })
@@ -148,15 +151,10 @@ try {
         [void]$HoldButton.Focus()
         if ($HoldButton.CaptureMouse()) { Start-Hold 'Mouse'; if ($state.HoldMode -eq '') { $HoldButton.ReleaseMouseCapture() } }
     })
-    $HoldButton.Add_PreviewMouseMove({ param($sender,$eventArgs)
-        if ($state.HoldMode -ne 'Mouse') { return }
-        $p = $eventArgs.GetPosition($HoldButton)
-        if ($p.X -lt 0 -or $p.Y -lt 0 -or $p.X -gt $HoldButton.ActualWidth -or $p.Y -gt $HoldButton.ActualHeight) { Reset-Hold }
-    })
+    # Mouse capture routes the release back to the button even if the pointer drifts outside it.
     $HoldButton.Add_PreviewMouseLeftButtonUp({ param($sender,$eventArgs)
         $eventArgs.Handled = $true
-        $p = $eventArgs.GetPosition($HoldButton)
-        if ($p.X -ge 0 -and $p.Y -ge 0 -and $p.X -le $HoldButton.ActualWidth -and $p.Y -le $HoldButton.ActualHeight) { Finish-Hold 'Mouse' } else { Reset-Hold }
+        Finish-Hold 'Mouse'
     })
     $HoldButton.Add_LostMouseCapture({ if ($state.HoldMode -eq 'Mouse') { Reset-Hold } })
     $HoldButton.Add_PreviewKeyDown({ param($sender,$eventArgs)
